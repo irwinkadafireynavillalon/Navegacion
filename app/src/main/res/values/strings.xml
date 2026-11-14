@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Remix Aegis CyberAI</string>
+    <string name="nav_explorer">Explorador</string>
+    <string name="nav_videocall">Videollamada</string>
+    <string name="nav_shield">Antirastreo</string>
+    <string name="nav_vault">Bóveda / APK</string>
+    <string name="security_prototype_notice">Aviso de Privacidad: Micro-servidor 127.0.0.1 activo en este dispositivo.</string>
+    <string name="chat_placeholder">Buscar objetivo, personas, .onion o URLs...</string>
+    <string name="studio_prompt_placeholder">Filtrar evidencia o notas del expediente...</string>
+</resources>

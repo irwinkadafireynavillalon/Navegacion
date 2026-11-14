@@ -1,0 +1,11 @@
+{
+  "name": "Remix Aegis CyberAI",
+  "description": "Suite de ciberseguridad determinista con servidor local 127.0.0.1, escudo antirastreo y herramientas de privacidad avanzada.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
