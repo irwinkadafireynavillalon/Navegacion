@@ -34,14 +34,17 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +107,8 @@ fun AegisCyberApp(
     var showPrototypeSecurityBanner by rememberSaveable { mutableStateOf(true) }
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    val panicWipeConfirmationRequired by viewModel.panicWipeConfirmationRequired.collectAsStateWithLifecycle()
+    var panicWipeConfirmationText by rememberSaveable { mutableStateOf("") }
 
     val destinations = listOf(
         NavDestination(AegisTab.EXPLORER, R.string.nav_explorer, Icons.Default.Search, "nav_tab_explorer"),
@@ -111,6 +116,51 @@ fun AegisCyberApp(
         NavDestination(AegisTab.SHIELD, R.string.nav_shield, Icons.Default.Shield, "nav_tab_shield"),
         NavDestination(AegisTab.VAULT, R.string.nav_vault, Icons.Default.FolderSpecial, "nav_tab_vault")
     )
+
+    if (panicWipeConfirmationRequired) {
+        AlertDialog(
+            onDismissRequest = {
+                panicWipeConfirmationText = ""
+                viewModel.cancelEmergencyPanicWipe()
+            },
+            title = { Text("Confirmar borrado de datos locales") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Se eliminarán la bóveda de marcadores, cookies y datos WebView de esta aplicación. " +
+                            "No borra archivos personales, fotos, contactos ni datos de otras aplicaciones."
+                    )
+                    OutlinedTextField(
+                        value = panicWipeConfirmationText,
+                        onValueChange = { panicWipeConfirmationText = it },
+                        singleLine = true,
+                        label = { Text("Escribe BORRAR para confirmar") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = panicWipeConfirmationText.trim().equals("BORRAR", ignoreCase = true),
+                    onClick = {
+                        panicWipeConfirmationText = ""
+                        viewModel.confirmEmergencyPanicWipe()
+                    }
+                ) {
+                    Text("Borrar datos locales")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        panicWipeConfirmationText = ""
+                        viewModel.cancelEmergencyPanicWipe()
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 
     if (showShareDialog) {
         ShareAppDialog(
@@ -221,7 +271,7 @@ fun AegisCyberApp(
                 }
 
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Ultra-Compact Top Bar with 127.0.0.1 Zero-Captcha Status, Emergency Panic Wipe & Share
+                    // Ultra-Compact Top Bar with 127.0.0.1 local reader status and Share
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 4.dp,
@@ -241,7 +291,7 @@ fun AegisCyberApp(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = "🛡️ AEGIS • 127.0.0.1:${localServer.port} (0-CAPTCHA)",
+                                    text = "🛡️ AEGIS • Lector local 127.0.0.1:${localServer.port}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold
@@ -255,26 +305,26 @@ fun AegisCyberApp(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                // Instant Zero-Log Panic Wipe Button
+                                // Borrado local con confirmación escrita
                                 Surface(
                                     color = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
                                     shape = RoundedCornerShape(6.dp),
                                     modifier = Modifier
                                         .border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(6.dp))
-                                        .clickable { viewModel.triggerEmergencyPanicWipe() }
+                                        .clickable { viewModel.requestEmergencyPanicWipeConfirmation() }
                                         .padding(horizontal = 6.dp, vertical = 3.dp)
                                         .testTag("top_panic_wipe_button")
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Default.DeleteForever,
-                                            contentDescription = "Borrado forense instantáneo Panic Wipe",
+                                            contentDescription = "Solicitar borrado de datos locales",
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            text = "PÁNICO 0-LOG",
+                                            text = "BORRADO LOCAL",
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                             color = MaterialTheme.colorScheme.error,
                                             fontWeight = FontWeight.Bold
