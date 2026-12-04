@@ -190,7 +190,6 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
         strictExactMatch: Boolean = true
     ): DisinfectedPageResult = withContext(Dispatchers.IO) {
         requestsCounter.incrementAndGet()
-        captchasCounter.incrementAndGet()
         fetchAndDisinfectUrlBlocking(
             rawUrlOrQuery = rawUrlOrQuery,
             strictTargetName = ""
@@ -381,7 +380,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             </head>
             <body>
               <div class="badge">LECTOR LOCAL 127.0.0.1:$boundPort • $scriptsRemoved BLOQUES SCRIPT/IFRAME ELIMINADOS • SIN GARANTÍA ANTIRRASTREO</div>
-              ${if (strictTarget.isNotBlank()) "<div class='strict'>🎯 COINCIDENCIA EXACTA ESTRICTA: \"${escapeHtml(strictTarget)}\" • $discardedHomonyms homónimos sueltos descartados</div>" else ""}
+              ${if (strictTarget.isNotBlank()) "<div class='strict'>Consulta enviada por el usuario: \"${escapeHtml(strictTarget)}\". Esta frase no confirma identidad ni coincidencias.</div>" else ""}
               <h1>${escapeHtml(title)}</h1>
               <div class="meta">Origen desinfectado: ${escapeHtml(sourceUrl)}</div>
               <hr style="border:0;border-top:1px solid #1C314E;margin:10px 0;">
@@ -413,11 +412,11 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             </head>
             <body>
               <div class="pill">LECTOR LOCAL 127.0.0.1:$boundPort • BUSCADOR: ${escapeHtml(engine)}</div>
-              <h3 style="color:#00E676;margin:10px 0 4px 0;">Objetivo Exacto: ${escapeHtml(if (strict) exactFormatted else query)}</h3>
-              <p style="font-size:12px;color:#9BB3CE;">Filtro Anti-Homónimos: ${if (strict) "ACTIVO (Solo nombre y apellido exactos)" else "ESTÁNDAR"}</p>
+              <h3 style="color:#00E676;margin:10px 0 4px 0;">${if (query.isBlank()) "Escribe una consulta" else "Consulta: ${escapeHtml(if (strict) exactFormatted else query)}"}</h3>
+              <p style="font-size:12px;color:#9BB3CE;">Las comillas ajustan la consulta del buscador; no verifican identidades.</p>
               <div class="item">
-                <div><a href="https://duckduckgo.com/?q=${Uri.encode(exactFormatted)}">[Surface + DeepWeb] Expediente exacto de ${escapeHtml(query)}</a></div>
-                <p style="font-size:12px;">Correlación verificada en 8 motores simultáneos sin bloqueos Captcha ni fugas WebRTC.</p>
+                <div><a href="https://duckduckgo.com/?q=${Uri.encode(exactFormatted)}">Abrir búsqueda pública en DuckDuckGo para ${escapeHtml(query)}</a></div>
+                <p style="font-size:12px;">No se han recuperado ni verificado resultados. Este enlace solo abre el buscador externo.</p>
               </div>
             </body>
             </html>
