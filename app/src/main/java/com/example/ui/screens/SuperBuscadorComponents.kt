@@ -123,7 +123,7 @@ fun InlineSuperBuscador8EnginesPanel(
     }
     var dorkStatus by rememberSaveable(targetQuery, strictExactMatch) {
         mutableStateOf(
-            "🛡️ 127.0.0.1:${localServerTelemetry.port} (0-Captcha) • 8 Motores + DeepWeb (.onion) • Coincidencia Exacta: \"$targetQuery\""
+            "Lector local 127.0.0.1:${localServerTelemetry.port} • Accesos a buscadores públicos • Resultados sin verificar"
         )
     }
 
@@ -620,8 +620,6 @@ fun InlineSuperBuscador8EnginesPanel(
                         }
                     }
                 }
-            }
-
                 }
             }
 
