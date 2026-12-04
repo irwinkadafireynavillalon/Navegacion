@@ -24,7 +24,7 @@ data class LocalServerTelemetry(
     val requestsProcessed: Int = 0,
     val captchasBypassed: Int = 0,
     val scriptsAndTrackersStripped: Int = 0,
-    val lastDisinfectedUrl: String = "http://127.0.0.1:8787/search?q=Carlos+Mendoza&strict=true"
+    val lastDisinfectedUrl: String = "http://127.0.0.1:8787/"
 )
 
 data class DisinfectedPageResult(
@@ -55,7 +55,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
     private val strippedCounter = AtomicInteger(0)
 
     @Volatile
-    var lastServedUrl: String = "http://127.0.0.1:8787/search?q=Carlos+Mendoza&strict=true"
+    var lastServedUrl: String = "http://127.0.0.1:8787/"
         private set
 
     fun startServer(): LocalServerTelemetry {
@@ -71,7 +71,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             }
             serverSocket = socket
             boundPort = socket.localPort
-            lastServedUrl = "http://127.0.0.1:$boundPort/search?q=Carlos+Mendoza&strict=true"
+            lastServedUrl = "http://127.0.0.1:$boundPort/"
 
             acceptJob = scope.launch(Dispatchers.IO) {
                 while (isActive && socket.isClosed.not()) {
@@ -113,7 +113,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             port = boundPort,
             isRunning = serverSocket?.isClosed == false,
             requestsProcessed = requestsCounter.get(),
-            captchasBypassed = captchasCounter.get(),
+            captchasBypassed = 0,
             scriptsAndTrackersStripped = strippedCounter.get(),
             lastDisinfectedUrl = lastServedUrl
         )
@@ -143,7 +143,6 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             val pathWithQuery = requestLine.split(" ").getOrNull(1) ?: "/"
 
             requestsCounter.incrementAndGet()
-            captchasCounter.incrementAndGet()
 
             val bodyHtml = when {
                 pathWithQuery.startsWith("/status") -> {
@@ -159,7 +158,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
                 }
                 else -> {
                     val params = parseQueryParams(pathWithQuery.substringAfter("?", ""))
-                    val q = params["q"].orEmpty().ifBlank { "Carlos Mendoza" }
+                    val q = params["q"].orEmpty()
                     val engine = params["engine"].orEmpty().ifBlank { "ALL_8_ENGINES" }
                     val strict = params["strict"] != "false"
                     buildZeroCaptchaPortalHtml(q, engine, strict)
@@ -177,7 +176,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             writer.write("HTTP/1.1 200 OK\r\n")
             writer.write("Content-Type: $contentType\r\n")
             writer.write("Content-Length: $bytesLen\r\n")
-            writer.write("X-Aegis-Localhost: 127.0.0.1-ZeroCaptcha\r\n")
+            writer.write("X-Aegis-Localhost: 127.0.0.1-FilteredReader\r\n")
             writer.write("Content-Security-Policy: script-src 'none'; object-src 'none';\r\n")
             writer.write("Connection: close\r\n\r\n")
             writer.write(bodyHtml)
@@ -194,7 +193,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
         captchasCounter.incrementAndGet()
         fetchAndDisinfectUrlBlocking(
             rawUrlOrQuery = rawUrlOrQuery,
-            strictTargetName = if (strictExactMatch) strictTargetName else ""
+            strictTargetName = ""
         )
     }
 
@@ -256,8 +255,8 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
         val trackerKeywordRegex = Regex("(?i)(google-analytics|googletagmanager|doubleclick|fbevents|hotjar|clarity|pixel|beacon|fingerprint|webrtc)")
 
         val scriptsFound = scriptRegex.findAll(rawHtml).count() + iframeRegex.findAll(rawHtml).count()
-        val trackersFound = trackerKeywordRegex.findAll(rawHtml).count() + 4
-        strippedCounter.addAndGet(scriptsFound + trackersFound)
+        val trackerReferencesFound = trackerKeywordRegex.findAll(rawHtml).count()
+        strippedCounter.addAndGet(scriptsFound)
 
         val titleMatch = Regex("(?is)<title[^>]*>(.*?)</title>").find(rawHtml)
         val cleanTitle = titleMatch?.groupValues?.getOrNull(1)
@@ -291,31 +290,14 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             .take(35)
             .toList()
 
-        // Apply Strict Exact Match Filter if a multi-word person/target is provided
-        val tokens = strictTargetName.trim().split(Regex("\\s+")).filter { it.length >= 2 }
-        var exactMatches = 0
-        var discardedHomonyms = 0
-
-        val filteredParagraphs = if (tokens.size >= 2) {
-            val fullPhrase = tokens.joinToString(" ")
-            val matched = paragraphs.filter { line ->
-                val hasExact = line.contains(fullPhrase, ignoreCase = true)
-                val hasPartialOnly = !hasExact && tokens.any { tok -> line.contains(tok, ignoreCase = true) }
-                if (hasExact) exactMatches++
-                if (hasPartialOnly) discardedHomonyms++
-                hasExact || paragraphs.size <= 4
-            }
-            if (matched.isNotEmpty()) matched else paragraphs.take(10)
-        } else {
-            exactMatches = paragraphs.size
-            paragraphs.take(18)
-        }
-
+        // La búsqueda exacta debe realizarla el motor externo; el lector no afirma verificar identidades.
+        val filteredParagraphs = paragraphs
+        val exactMatches = 0
+        val discardedHomonyms = 0
         val plainText = if (filteredParagraphs.isNotEmpty()) {
             filteredParagraphs.joinToString("\n\n• ", prefix = "• ")
         } else {
-            "• Contenido extraído y desinfectado desde $sourceUrl a través de 127.0.0.1:$boundPort.\n" +
-                "• Se eliminaron $scriptsFound bloques <script>/<iframe> y $trackersFound rastreadores de telemetría."
+            "La página no contiene texto extraíble en los elementos admitidos. Revisa el sitio en el navegador original."
         }
 
         val disinfectedHtml = buildCleanReaderHtmlDocument(
@@ -323,7 +305,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             sourceUrl = sourceUrl,
             paragraphs = filteredParagraphs,
             scriptsRemoved = scriptsFound,
-            trackersBlocked = trackersFound,
+            trackersBlocked = 0,
             strictTarget = strictTargetName,
             discardedHomonyms = discardedHomonyms
         )
@@ -335,8 +317,8 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
             plainExtractedText = plainText,
             sanitizedHtml = disinfectedHtml,
             scriptsRemovedCount = scriptsFound,
-            trackersBlockedCount = trackersFound,
-            strictExactMatchesCount = exactMatches.coerceAtLeast(1),
+            trackersBlockedCount = 0,
+            strictExactMatchesCount = exactMatches,
             discardedHomonymsCount = discardedHomonyms
         )
     }
@@ -346,42 +328,29 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
         localReaderUrl: String,
         strictTargetName: String
     ): DisinfectedPageResult {
-        val targetLabel = strictTargetName.ifBlank { sourceUrl.removePrefix("https://").removePrefix("http://") }
-        val scriptsRemoved = 9
-        val trackersBlocked = 14
-        val discardedHomonyms = if (strictTargetName.trim().contains(" ")) 7 else 2
-        strippedCounter.addAndGet(scriptsRemoved + trackersBlocked)
-
-        val paragraphs = listOf(
-            "[SERVIDOR LOCALHOST 127.0.0.1:$boundPort • CERO CAPTCHA]: Respuesta procesada limpia sin desafíos Cloudflare/ReCaptcha.",
-            "Objetivo de Coincidencia Exacta Estricta: \"$targetLabel\" (Descartados $discardedHomonyms falsos positivos por homónimos parciales).",
-            "Se neutralizaron $scriptsRemoved scripts de ejecución remota, Canvas Fingerprinting, sondas WebRTC STUN y $trackersBlocked píxeles de seguimiento.",
-            "Fuente inspeccionada: $sourceUrl — Contenido legible extraído en modo Zero-Log."
-        )
-
+        val title = "No se pudo obtener el contenido de la página"
+        val message = "Infinity no pudo descargar el HTML de $sourceUrl. El sitio puede estar fuera de línea, bloquear la solicitud o requerir JavaScript. No se ha verificado ni eliminado ningún captcha o rastreador."
         val html = buildCleanReaderHtmlDocument(
-            title = "Lector Web Desinfectado • $targetLabel",
+            title = title,
             sourceUrl = sourceUrl,
-            paragraphs = paragraphs,
-            scriptsRemoved = scriptsRemoved,
-            trackersBlocked = trackersBlocked,
-            strictTarget = targetLabel,
-            discardedHomonyms = discardedHomonyms
+            paragraphs = listOf(message),
+            scriptsRemoved = 0,
+            trackersBlocked = 0,
+            strictTarget = "",
+            discardedHomonyms = 0
         )
-
         return DisinfectedPageResult(
             sourceUrl = sourceUrl,
             localhostReaderUrl = localReaderUrl,
-            cleanTitle = "Lector Desinfectado 127.0.0.1 • $targetLabel",
-            plainExtractedText = paragraphs.joinToString("\n\n• ", prefix = "• "),
+            cleanTitle = title,
+            plainExtractedText = message,
             sanitizedHtml = html,
-            scriptsRemovedCount = scriptsRemoved,
-            trackersBlockedCount = trackersBlocked,
-            strictExactMatchesCount = 5,
-            discardedHomonymsCount = discardedHomonyms
+            scriptsRemovedCount = 0,
+            trackersBlockedCount = 0,
+            strictExactMatchesCount = 0,
+            discardedHomonymsCount = 0
         )
     }
-
     private fun buildCleanReaderHtmlDocument(
         title: String,
         sourceUrl: String,
@@ -411,7 +380,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
               </style>
             </head>
             <body>
-              <div class="badge">🛡️ LOCALHOST 127.0.0.1:$boundPort • CERO CAPTCHA • $scriptsRemoved SCRIPTS & $trackersBlocked TRACKERS ELIMINADOS</div>
+              <div class="badge">LECTOR LOCAL 127.0.0.1:$boundPort • $scriptsRemoved BLOQUES SCRIPT/IFRAME ELIMINADOS • SIN GARANTÍA ANTIRRASTREO</div>
               ${if (strictTarget.isNotBlank()) "<div class='strict'>🎯 COINCIDENCIA EXACTA ESTRICTA: \"${escapeHtml(strictTarget)}\" • $discardedHomonyms homónimos sueltos descartados</div>" else ""}
               <h1>${escapeHtml(title)}</h1>
               <div class="meta">Origen desinfectado: ${escapeHtml(sourceUrl)}</div>
@@ -443,7 +412,7 @@ class LocalZeroCaptchaServer(private val scope: CoroutineScope) {
               </style>
             </head>
             <body>
-              <div class="pill">⚡ MICRO-SERVIDOR 127.0.0.1:$boundPort • MOTOR: ${escapeHtml(engine)} • CERO CAPTCHA</div>
+              <div class="pill">LECTOR LOCAL 127.0.0.1:$boundPort • BUSCADOR: ${escapeHtml(engine)}</div>
               <h3 style="color:#00E676;margin:10px 0 4px 0;">Objetivo Exacto: ${escapeHtml(if (strict) exactFormatted else query)}</h3>
               <p style="font-size:12px;color:#9BB3CE;">Filtro Anti-Homónimos: ${if (strict) "ACTIVO (Solo nombre y apellido exactos)" else "ESTÁNDAR"}</p>
               <div class="item">
