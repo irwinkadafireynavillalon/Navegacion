@@ -18,6 +18,7 @@ import com.example.data.network.LocalZeroCaptchaServer
 import com.example.data.network.NetworkPrivacySnapshot
 import com.example.ui.theme.THEME_STANDARD_DARK
 import com.example.util.AppShareHelper
+import com.example.util.CyberBrowserEngine
 import com.example.util.EnhancementPreset
 import com.example.util.HardwareVisionAndAntiWashEngine
 import com.example.util.MediaAudioHelper
@@ -76,7 +77,7 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
     private val _activeExplorerSubTab = MutableStateFlow(6)
     val activeExplorerSubTab: StateFlow<Int> = _activeExplorerSubTab.asStateFlow()
 
-    private val _currentSearchTarget = MutableStateFlow("Carlos Mendoza")
+    private val _currentSearchTarget = MutableStateFlow("")
     val currentSearchTarget: StateFlow<String> = _currentSearchTarget.asStateFlow()
 
     private val _localServerTelemetry = MutableStateFlow(LocalServerTelemetry())
@@ -153,7 +154,6 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         val srvTelemetry = localZeroCaptchaServer.startServer()
         _localServerTelemetry.value = srvTelemetry
         refreshNetworkAudit()
-        executeSearch("Carlos Mendoza")
     }
 
     fun setPremium(premium: Boolean) {
@@ -205,22 +205,37 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun executeSearch(query: String) {
-        val clean = query.trim().ifBlank { "Carlos Mendoza" }
+        val clean = query.trim()
+        if (clean.isBlank()) {
+            _currentSearchTarget.value = ""
+            _disinfectedPage.value = null
+            _statusBanner.value = "Escribe una consulta para abrir un buscador público."
+            return
+        }
         _currentSearchTarget.value = clean
         viewModelScope.launch {
             _isReaderLoading.value = true
-            val page = localZeroCaptchaServer.fetchAndDisinfectPage(
-                rawUrlOrQuery = "https://html.duckduckgo.com/html/?q=\"$clean\"",
-                strictTargetName = clean,
-                strictExactMatch = _strictExactMatchEnabled.value
-            )
-            _disinfectedPage.value = page
-            _localServerTelemetry.value = localZeroCaptchaServer.getTelemetry()
-            _statusBanner.value = "🔎 Búsqueda procesada en 8 motores para \"$clean\""
-            _isReaderLoading.value = false
+            try {
+                val targetUrl = CyberBrowserEngine.buildLiveEngineUrl(
+                    clean,
+                    _selectedSearchEngine.value,
+                    _strictExactMatchEnabled.value
+                )
+                val page = localZeroCaptchaServer.fetchAndDisinfectPage(
+                    rawUrlOrQuery = targetUrl,
+                    strictTargetName = "",
+                    strictExactMatch = false
+                )
+                _disinfectedPage.value = page
+                _localServerTelemetry.value = localZeroCaptchaServer.getTelemetry()
+                _statusBanner.value = "Consulta abierta con ${_selectedSearchEngine.value.badge}. Los resultados pertenecen a la fuente externa y no verifican identidad."
+            } catch (error: Exception) {
+                _statusBanner.value = "No se pudo abrir el buscador: ${error.message ?: "error desconocido"}"
+            } finally {
+                _isReaderLoading.value = false
+            }
         }
     }
-
     fun loadUrlInDisinfectedReader(url: String, targetName: String = "") {
         viewModelScope.launch {
             _isReaderLoading.value = true
