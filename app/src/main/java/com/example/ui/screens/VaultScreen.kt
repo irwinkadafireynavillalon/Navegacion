@@ -135,7 +135,7 @@ fun VaultScreen(viewModel: AegisViewModel) {
                     }
 
                     OutlinedButton(
-                        onClick = { viewModel.triggerEmergencyPanicWipe() },
+                        onClick = { viewModel.requestEmergencyPanicWipeConfirmation() },
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
