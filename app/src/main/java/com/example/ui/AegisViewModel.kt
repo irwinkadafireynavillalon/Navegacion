@@ -113,6 +113,9 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private val _panicWipeConfirmationRequired = MutableStateFlow(false)
+    val panicWipeConfirmationRequired: StateFlow<Boolean> = _panicWipeConfirmationRequired.asStateFlow()
+
     // Live Video Call State (No E2EE / No AI)
     private val _isLiveCallActive = MutableStateFlow(false)
     val isLiveCallActive: StateFlow<Boolean> = _isLiveCallActive.asStateFlow()
@@ -261,7 +264,8 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = parsed.executionSummary
 
         if (parsed.actionType == TacticalActionType.PANIC_WIPE) {
-            triggerEmergencyPanicWipe()
+            requestEmergencyPanicWipeConfirmation()
+            _statusBanner.value = "Se reconoció una solicitud de borrado. No se eliminó nada: confirma manualmente en pantalla y escribe BORRAR."
             return
         }
 
@@ -338,7 +342,22 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun triggerEmergencyPanicWipe() {
+    fun requestEmergencyPanicWipeConfirmation() {
+        _panicWipeConfirmationRequired.value = true
+        _statusBanner.value = "Borrado local pendiente de confirmación manual."
+    }
+
+    fun cancelEmergencyPanicWipe() {
+        _panicWipeConfirmationRequired.value = false
+    }
+
+    fun confirmEmergencyPanicWipe() {
+        if (!_panicWipeConfirmationRequired.value) return
+        _panicWipeConfirmationRequired.value = false
+        performConfirmedEmergencyPanicWipe()
+    }
+
+    private fun performConfirmedEmergencyPanicWipe() {
         viewModelScope.launch {
             repository.wipeEntireVault()
             try {
@@ -437,7 +456,7 @@ class AegisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun wipeZeroTraceVault() {
-        triggerEmergencyPanicWipe()
+        requestEmergencyPanicWipeConfirmation()
     }
 
     fun dismissBanner() {
