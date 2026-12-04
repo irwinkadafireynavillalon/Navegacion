@@ -174,12 +174,12 @@ fun InlineSuperBuscador8EnginesPanel(
                     )
                     Column {
                         Text(
-                            text = "SUPERBUSCADOR 8 MOTORES • 127.0.0.1:${localServerTelemetry.port} (0-CAPTCHA)",
+                            text = "BUSCADORES PÚBLICOS • LECTOR LOCAL 127.0.0.1:${localServerTelemetry.port}",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.secondary
                         )
                         Text(
-                            text = "Objetivo Exacto: \"$targetQuery\" • ${personProfile.strictAudit.homonymFalsePositivesDiscarded} homónimos descartados",
+                            text = "Consulta: \"$targetQuery\" • Los resultados externos deben verificarse",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -191,7 +191,7 @@ fun InlineSuperBuscador8EnginesPanel(
                         onSaveBookmark(
                             "Dossier Multimodal: $targetQuery",
                             customReaderUrl,
-                            "SUPERBUSCADOR_8_MOTORES"
+                            "PUBLIC_SEARCH_SHORTCUTS"
                         )
                     },
                     modifier = Modifier
@@ -242,6 +242,11 @@ fun InlineSuperBuscador8EnginesPanel(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(vertical = 2.dp)
             ) {
+                if (mediaList.isEmpty()) {
+                    item {
+                        Text("Sin imágenes ni vídeos recuperados de fuentes reales.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(mediaList, key = { it.id }) { item ->
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
@@ -325,7 +330,7 @@ fun InlineSuperBuscador8EnginesPanel(
                                         color = if (res.isOnion) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "🎯 Coincidencia Exacta",
+                                        text = "Abrir búsqueda externa",
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                         color = Color(0xFF00E676)
                                     )
@@ -372,7 +377,7 @@ fun InlineSuperBuscador8EnginesPanel(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "🎯 FILTRO ALGORÍTMICO ANTI-HOMÓNIMOS: ${personProfile.strictAudit.fullTargetPhrase}",
+                                text = "ESTADO DE IDENTIDAD: ${personProfile.confidenceScore}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color(0xFF00E676)
                             )
@@ -391,27 +396,21 @@ fun InlineSuperBuscador8EnginesPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(84.dp)
-                                .height(94.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
-                                .clickable { mediaList.firstOrNull()?.let(onOpenMediaLightbox) }
+                        Surface(
+                            modifier = Modifier.width(84.dp).height(94.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp)
                         ) {
-                            InlineBiometricPortraitCanvas(
-                                seedHue = personProfile.seedHue,
-                                variantIndex = 0,
-                                showMesh = true,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("Sin imagen real", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Objetivo Exacto: ${personProfile.fullNameOrTarget}",
+                                text = "Consulta: ${personProfile.fullNameOrTarget}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -434,6 +433,9 @@ fun InlineSuperBuscador8EnginesPanel(
                         }
                     }
 
+                    if (personProfile.networkFootprints.isEmpty()) {
+                        Text("Aún no se han consultado perfiles públicos. Alias, biometría, ubicación e identidad no se consideran verificados.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     personProfile.networkFootprints.forEach { (net, info) ->
                         Surface(
                             color = Color(0xFF101D33),
@@ -441,7 +443,7 @@ fun InlineSuperBuscador8EnginesPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    dorkStatus = "✅ [$net]: $info verificado sin homónimos para \"$targetQuery\"."
+                                    dorkStatus = "[$net]: consulta preparada. Infinity no ha verificado resultados ni identidad."
                                 }
                         ) {
                             Row(
@@ -480,6 +482,9 @@ fun InlineSuperBuscador8EnginesPanel(
                         }
                     }
 
+                    if (mediaList.isEmpty()) {
+                        Text("No hay imágenes reales recuperadas para esta consulta. No se mostrarán retratos sintéticos como evidencia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     mediaList.chunked(2).forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -531,8 +536,15 @@ fun InlineSuperBuscador8EnginesPanel(
 
             // SUB-TAB 3: Native Video Stream Player (60FPS)
             if (activeSubTab == 3) {
-                val activeStream = videoStreams.getOrElse(activeVideoIdx) { videoStreams.first() }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (videoStreams.isEmpty()) {
+                    Text(
+                        text = "Aún no se han recuperado vídeos reales. Abre un buscador de vídeo para consultar fuentes públicas; Infinity no inventará streams, duración ni resolución.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    val activeStream = videoStreams.getOrElse(activeVideoIdx) { videoStreams.first() }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -610,6 +622,9 @@ fun InlineSuperBuscador8EnginesPanel(
                 }
             }
 
+                }
+            }
+
             // SUB-TAB 4: Interactive Tactical Map & Coordinates
             if (activeSubTab == 4) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -637,7 +652,7 @@ fun InlineSuperBuscador8EnginesPanel(
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
-                                    text = "🗺️ MAPA TÁCTICO GEOLOCALIZACIÓN • ${locations.first().latitude}, ${locations.first().longitude}",
+                                    text = locations.firstOrNull()?.let { "📍 UBICACIÓN DE ESTE DISPOSITIVO (GPS) • ${it.latitude}, ${it.longitude}" } ?: "Sin GPS autorizado: no hay coordenadas de este dispositivo. No se estima la ubicación del objetivo.",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 10.sp
